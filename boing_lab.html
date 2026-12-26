@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boing Lab</title>
+<style>
+:root{--bg:#0f1117;--panel:rgba(20,24,34,.9);--border:rgba(255,255,255,.13);--text:#f3f5f8;--muted:#9aa4b5;--accent:#ff5e8e;--accent2:#5ce1e6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+#stage-wrap{position:relative;width:100vw;height:100dvh;display:grid;place-items:center}
+canvas{width:min(100vw,calc(100dvh * 16 / 9));height:min(100dvh,calc(100vw * 9 / 16));aspect-ratio:16/9;background:#161923;border-radius:12px;box-shadow:0 24px 60px #0009;touch-action:none}
+.hud{position:absolute;background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px #0005;z-index:2}
+#hud-top-left{top:12px;left:12px;min-width:210px}#hud-top-right{top:12px;right:12px;display:flex;flex-direction:column;gap:10px;min-width:210px}
+#hud-bottom{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.title-row,.btn-row,.slider-row,.pill-row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+h1{font-size:15px;letter-spacing:.07em;margin:0;background:linear-gradient(90deg,var(--accent),var(--accent2));background-clip:text;color:transparent}
+.badge{font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;background:#ff5e8e22;color:var(--accent);border:1px solid #ff5e8e55}
+.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 14px;margin-top:10px}.stat{display:flex;flex-direction:column}
+.stat-label,.control-label{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+.stat-val{font-size:15px;font-weight:750;font-variant-numeric:tabular-nums}.pink{color:var(--accent)}.cyan{color:var(--accent2)}
+.control-group{display:flex;flex-direction:column;gap:6px}.control-label{font-size:10px}
+button,.file-btn{background:#ffffff12;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:11px;font-weight:650;cursor:pointer}
+button:hover,.file-btn:hover{background:#ffffff24}button.active{background:var(--accent);border-color:var(--accent);color:white}
+input[type=file]{display:none}input[type=range]{width:105px;accent-color:var(--accent)}
+.slider-row{font-size:10px;color:var(--muted)}.bar-bg{height:5px;background:#ffffff19;border-radius:9px;overflow:hidden;margin-top:5px}.bar-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .1s}
+#rec-banner{display:none;position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#dc2626;color:white;padding:6px 12px;border-radius:99px;font-size:10px;font-weight:800;z-index:3}
+@media(max-width:650px){#hud-top-left{top:8px;left:8px;min-width:0;width:170px;padding:9px}#hud-top-right{top:8px;right:8px;min-width:0;width:174px;padding:9px}.metric-grid{gap:5px}.stat-val{font-size:12px}.stat-label{font-size:8px}#hud-bottom{bottom:8px;gap:9px;padding:8px 10px}.pill-row{gap:10px}.hud .control-label{font-size:9px}button,.file-btn{padding:6px 7px;font-size:10px}input[type=range]{width:70px}}
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+<canvas id="stage" width="1280" height="720" aria-label="Interactive bouncing mascot"></canvas>
+<div id="rec-banner">● REC MODE — FIXED SEED</div>
+<section class="hud" id="hud-top-left">
+ <div class="title-row"><h1>BOING LAB</h1><span class="badge" id="mood">CALM</span></div>
+ <div class="metric-grid">
+  <div class="stat"><span class="stat-label">Boinks</span><span class="stat-val pink" id="boinks">0</span></div>
+  <div class="stat"><span class="stat-label">Jiggles</span><span class="stat-val cyan" id="jiggles">0</span></div>
+  <div class="stat"><span class="stat-label">Best combo</span><span class="stat-val" id="combo">0x</span></div>
+  <div class="stat"><span class="stat-label">Left / right</span><span class="stat-val" id="split">50% / 50%</span></div>
+ </div>
+ <div style="margin-top:9px"><div class="slider-row"><span>EXCITEMENT</span><span id="excite">0%</span></div><div class="bar-bg"><div class="bar-fill" id="bar"></div></div></div>
+</section>
+<section class="hud" id="hud-top-right">
+ <div class="control-group"><span class="control-label">Mascot theme</span><div class="btn-row" id="themes"><button class="active" data-theme="0">Coral</button><button data-theme="1">Cyber</button><button data-theme="2">Mint</button></div></div>
+ <div class="control-group"><span class="control-label">Soft-body size</span><div class="slider-row"><span>Radius</span><input id="size" type="range" min=".7" max="1.4" step=".05" value="1"><span id="sizeVal">1.00</span></div></div>
+ <div class="btn-row"><label class="file-btn">Load image<input id="photo" type="file" accept="image/*"></label><button id="poke">Poke!</button><button id="reset">Reset</button></div>
+</section>
+<section class="hud" id="hud-bottom"><div class="pill-row">
+ <div class="stat"><span class="stat-label">Bounce rate</span><span class="stat-val pink" id="rate">1.5 Hz</span></div>
+ <div class="stat"><span class="stat-label">Stretch</span><span class="stat-val cyan" id="stretch">0%</span></div>
+ <div class="stat"><span class="stat-label">Gesture</span><span class="stat-val" id="gesture">Idle</span></div>
+</div></section>
+</div>
+<script>
+(()=>{
+const canvas=document.querySelector('#stage'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search),record=params.get('rec')==='1';
+if(record)$('rec-banner').style.display='block';
+let theme=0,size=1,boinks=0,jiggles=0,best=0,combo=0,left=0,right=0,excitement=0;
+let impulse=0,velocity=0,tilt=0,tiltV=0,pointer=null,lastTap=0,photo=null,lastBoink=0;
+const palettes=[['#ff5e8e','#a91e59','#ffd2df'],['#8b5cf6','#16c6d6','#d9faff'],['#34d399','#087f70','#d7ffed']];
+const rand=(()=>{let s=record?1337420:(Date.now()>>>0);return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}})();
+function reset(){boinks=jiggles=best=combo=left=right=0;impulse=velocity=tilt=tiltV=excitement=0;photo=null;$('photo').value='';$('gesture').textContent='Idle';}
+function poke(x=640){const dir=x<640?-1:1;velocity-=7.5;tiltV+=dir*0.055;impulse=Math.min(1.8,impulse+.8);boinks++;combo++;best=Math.max(best,combo);if(dir<0)left++;else right++;$('gesture').textContent=dir<0?'Left poke':'Right poke';lastBoink=performance.now();}
+$('poke').onclick=()=>poke(640+(rand()-.5)*500);
+$('reset').onclick=reset;
+$('size').oninput=e=>{size=+e.target.value;$('sizeVal').textContent=size.toFixed(2)};
+$('themes').addEventListener('click',e=>{if(e.target.dataset.theme===undefined)return;theme=+e.target.dataset.theme;document.querySelectorAll('#themes button').forEach(b=>b.classList.toggle('active',+b.dataset.theme===theme));});
+$('photo').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{photo=im};im.src=URL.createObjectURL(f)};
+function pos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*1280,y:(e.clientY-r.top)/r.height*720}}
+canvas.addEventListener('pointerdown',e=>{const p=pos(e);pointer=p;canvas.setPointerCapture(e.pointerId);$('gesture').textContent='Touch';});
+canvas.addEventListener('pointerup',e=>{if(!pointer)return;const p=pos(e),dx=p.x-pointer.x,dy=p.y-pointer.y;if(Math.hypot(dx,dy)>22){tiltV+=Math.max(-.16,Math.min(.16,dx/700));velocity-=Math.min(8,Math.abs(dy)/24);jiggles++;$('gesture').textContent='Drag';}else poke(p.x);pointer=null;});
+canvas.addEventListener('pointercancel',()=>pointer=null);
+function roundedBlob(x,y,rx,ry,rot,color){
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(rx,ry);ctx.beginPath();
+ for(let i=0;i<=80;i++){const a=i/80*Math.PI*2;const wob=1+.025*Math.sin(a*5+performance.now()*.004)+.018*Math.sin(a*9-performance.now()*.003);const px=Math.cos(a)*wob,py=Math.sin(a)*wob;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}
+ ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.restore();
+}
+function draw(t){
+ const dt=Math.min(.034,(t-(draw.last||t))/1000);draw.last=t;
+ velocity+=(0-velocity)*Math.min(1,dt*3.4);impulse*=Math.pow(.08,dt);tiltV+=(-tilt)*dt*4;tilt+=tiltV;tiltV*=Math.pow(.13,dt);
+ const bounce=Math.sin(t*.0048)*5+Math.sin(t*.009)*2;
+ const squash=1+Math.min(.22,Math.abs(velocity)*.012)+impulse*.08;
+ const y=365+bounce+Math.max(-100,Math.min(100,velocity*8));
+ const pal=palettes[theme];
+ const bg=ctx.createRadialGradient(640,330,30,640,360,760);bg.addColorStop(0,'#2c3347');bg.addColorStop(1,'#141722');ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+ ctx.strokeStyle='#ffffff09';ctx.lineWidth=1;for(let x=0;x<1280;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,720);ctx.stroke()}for(let yy=0;yy<720;yy+=40){ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(1280,yy);ctx.stroke()}
+ ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(640,620,150+Math.abs(velocity)*2,22,0,0,Math.PI*2);ctx.fill();
+ if(photo){ctx.save();ctx.beginPath();ctx.ellipse(640,y,145*size,175*size,tilt,0,Math.PI*2);ctx.clip();const scale=Math.max(290/photo.width,350/photo.height);ctx.drawImage(photo,640-photo.width*scale/2,y-photo.height*scale/2,photo.width*scale,photo.height*scale);ctx.restore();}
+ else{
+  roundedBlob(640,y,145*size/squash,176*size*squash,tilt,pal[0]);
+  // Soft highlight and shaded lower edge
+  const g=ctx.createRadialGradient(590,y-75,8,640,y,185);g.addColorStop(0,pal[2]+'cc');g.addColorStop(.45,'#ffffff12');g.addColorStop(1,pal[1]+'aa');
+  roundedBlob(640,y,137*size/squash,168*size*squash,tilt,g);
+  // Eyes
+  ctx.save();ctx.translate(640,y);ctx.rotate(tilt);ctx.fillStyle='#202033';ctx.beginPath();ctx.ellipse(-48,-18,10,15,0,0,Math.PI*2);ctx.ellipse(48,-18,10,15,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='white';ctx.beginPath();ctx.arc(-51,-23,3.5,0,7);ctx.arc(45,-23,3.5,0,7);ctx.fill();
+  ctx.strokeStyle='#51243d';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.arc(0,20,22,.15*Math.PI,.85*Math.PI);ctx.stroke();
+  ctx.fillStyle='#ffffff35';ctx.beginPath();ctx.ellipse(-65,-75,25,10,-.5,0,7);ctx.fill();ctx.restore();
+ }
+ // floor
+ ctx.fillStyle='#ffffff16';ctx.fillRect(150,620,980,2);
+ ctx.fillStyle='#aab4c7';ctx.font='16px system-ui';ctx.textAlign='center';ctx.fillText('TAP OR DRAG THE MASCOT TO MAKE IT BOING',640,675);
+ excitement=Math.max(0,Math.min(100,impulse*50+Math.abs(velocity)*4));
+ $('boinks').textContent=boinks;$('jiggles').textContent=jiggles;$('combo').textContent=best+'x';
+ const total=left+right;$('split').textContent=total?Math.round(left/total*100)+'% / '+Math.round(right/total*100)+'%':'50% / 50%';
+ $('excite').textContent=Math.round(excitement)+'%';$('bar').style.width=excitement+'%';
+ $('mood').textContent=excitement>55?'HYPED':excitement>15?'PLAYFUL':'CALM';
+ $('rate').textContent=(1.5+excitement/100*.8).toFixed(2)+' Hz';$('stretch').textContent=(Math.abs(squash-1)*100).toFixed(1)+'%';
+ if(t-lastBoink>1800&&combo){combo=0;$('gesture').textContent='Idle'}
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+})();
+</script>
+</body></html>
